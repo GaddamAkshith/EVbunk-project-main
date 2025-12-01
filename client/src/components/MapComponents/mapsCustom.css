@@ -1,0 +1,11 @@
+.leaflet-control-geosearch {
+  overflow: hidden;
+  margin: 25px !important;
+  width: 350px !important;
+  z-index: 1500 !important;
+  border-radius: 0.5rem !important;
+}
+
+.leaflet-control-geosearch form {
+  border: 1px solid #d1d5db !important;
+}

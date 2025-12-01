@@ -1,0 +1,59 @@
+.station-card {
+  background-color: #ffffff;
+  border-radius: 12px;
+  padding: 20px;
+  max-width: 600px;
+  margin: 0 auto;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.station-title {
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.station-address {
+  color: #555;
+  margin-bottom: 12px;
+}
+
+.station-meta {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.station-badge {
+  background-color: #e0f7e9;
+  color: #217a4d;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.station-price {
+  font-size: 16px;
+  font-weight: 500;
+  color: #333;
+}
+
+.station-description {
+  margin-bottom: 12px;
+  color: #444;
+  font-size: 15px;
+}
+
+.station-rating {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #666;
+}
+
+.rating-stars {
+  color: gold;
+  font-size: 16px;
+}

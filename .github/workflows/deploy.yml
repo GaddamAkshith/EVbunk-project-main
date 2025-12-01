@@ -1,0 +1,96 @@
+name: Deploy Client and Server to AWS
+
+on:
+    push:
+        branches:
+            - main
+        paths:
+            - 'client/**'
+            - 'server/**'
+            - 'docker-compose.yml'
+
+jobs:
+    deploy-client:
+        # if: contains(toJson(github.event.commits.*.modified), 'client/')
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v3
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v2
+              with:
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+                  aws-region: ${{ secrets.AWS_REGION }}
+
+            - name: Install Node.js for client build
+              uses: actions/setup-node@v3
+              with:
+                  node-version: 18
+
+            - name: Create .env.production from single secret
+              working-directory: ./client
+              run: echo "${{ secrets.CLIENT_ENV_PROD }}" > .env.production
+
+            - name: Build React client
+              working-directory: ./client
+              run: |
+                  npm ci
+                  npm run build
+
+            - name: Deploy client to S3
+              run: |
+                  aws s3 sync ./client/dist s3://${{ secrets.S3_BUCKET_NAME }}/ --delete
+
+            - name: Invalidate CloudFront cache
+              run: |
+                  aws cloudfront create-invalidation \
+                    --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+                    --paths "/*"
+
+    deploy-server:
+        # if: contains(toJson(github.event.commits.*.modified), 'server/') || contains(toJson(github.event.commits.*.modified), 'docker-compose.yml')
+        runs-on: ubuntu-latest
+
+        env:
+            EC2_APP_DIR: /home/ec2-user/cs-554-final-project
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v3
+
+            - name: Decode EC2 SSH key
+              run: |
+                  echo "$EC2_SSH_KEY" | base64 -d > key.pem
+                  chmod 400 key.pem
+              env:
+                  EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+
+            - name: Copy server code to EC2
+              run: |
+                  scp -o StrictHostKeyChecking=no -i key.pem -r ./server docker-compose.yml ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }}:${{ env.EC2_APP_DIR }}/
+
+            - name: Deploy server using Docker
+              run: |
+                  ssh -o StrictHostKeyChecking=no -i key.pem ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} << EOF
+                    set -x
+                    cd $EC2_APP_DIR
+
+                    echo "$SERVER_ENV_PROD" > ./server/.env
+
+                    EXISTING_CONTAINER=\$(docker ps -q --filter "publish=3000")
+                    if [ ! -z "\$EXISTING_CONTAINER" ]; then
+                      echo "Stopping existing container using port 3000..."
+                      docker stop \$EXISTING_CONTAINER || true
+                      docker rm \$EXISTING_CONTAINER || true
+                    fi
+
+                    docker compose down || true
+                    docker system prune -f || true
+                    docker compose up -d --build
+                  EOF
+              env:
+                  SERVER_ENV_PROD: ${{ secrets.SERVER_ENV_PROD }}
+                  EC2_APP_DIR: /home/ec2-user/cs-554-final-project
